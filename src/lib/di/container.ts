@@ -14,6 +14,10 @@ import {PostController} from '../../app/post/controller/post.controller';
 import {CommentRepository} from '../../app/comment/repository/comment.repository';
 import {CommentService} from '../../app/comment/service/comment.service';
 import {CommentController} from '../../app/comment/controller/comment.controller';
+import {FollowRepository} from '../../app/follow/repository/follow.repository';
+import {FollowService} from '../../app/follow/service/follow.service';
+import {PrivacyService} from '../../app/follow/service/privacy.service';
+import {FollowController} from '../../app/follow/controller/follow.controller';
 import {AuthService} from '../../app/auth/service/auth.service';
 import {AuthController} from '../../app/auth/controller/auth.controller';
 
@@ -25,6 +29,10 @@ container.registerInstance(TOKENS.NotificationProvider, notificationProvider);
 container.registerSingleton<UserRepository>(TOKENS.UserRepository, UserRepository);
 container.registerSingleton<PostRepository>(TOKENS.PostRepository, PostRepository);
 container.registerSingleton<CommentRepository>(TOKENS.CommentRepository, CommentRepository);
+container.registerSingleton<FollowRepository>(TOKENS.FollowRepository, FollowRepository);
+
+container.registerSingleton<PrivacyService>(TOKENS.PrivacyService, PrivacyService);
+container.registerSingleton<FollowService>(TOKENS.FollowService, FollowService);
 
 container.registerSingleton<AuthService>(TOKENS.AuthService, AuthService);
 container.registerSingleton<UserService>(TOKENS.UserService, UserService);
@@ -35,5 +43,6 @@ container.registerSingleton<AuthController>(TOKENS.AuthController, AuthControlle
 container.registerSingleton<UserController>(TOKENS.UserController, UserController);
 container.registerSingleton<PostController>(TOKENS.PostController, PostController);
 container.registerSingleton<CommentController>(TOKENS.CommentController, CommentController);
+container.registerSingleton<FollowController>(TOKENS.FollowController, FollowController);
 
 export default container;

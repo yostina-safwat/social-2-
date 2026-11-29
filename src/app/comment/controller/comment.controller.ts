@@ -21,7 +21,7 @@ export class CommentController {
     getByPost = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const {params, query} = res.locals.validated;
-            const data = await this.commentService.getPostComments(params.postId, query);
+            const data = await this.commentService.getPostComments(params.postId, getUserId(req), query);
             res.json({message: "comments fetched successfully", success: true, data});
         } catch (error) {
             next(error);
@@ -30,7 +30,7 @@ export class CommentController {
 
     getOne = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comment = await this.commentService.getCommentById(res.locals.validated.params.id);
+            const comment = await this.commentService.getCommentById(res.locals.validated.params.id, getUserId(req));
             res.json({message: "comment fetched successfully", success: true, data: comment});
         } catch (error) {
             next(error);

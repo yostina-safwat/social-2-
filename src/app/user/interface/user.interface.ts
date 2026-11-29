@@ -10,6 +10,8 @@ export interface IUser {
     gender: Gender;
     phoneNumber?: string;
     profilePicturePath?: string;
+    bio?: string;
+    isPrivate?: boolean;
     isVerified?: boolean;
     isDeleted?: boolean;
 }

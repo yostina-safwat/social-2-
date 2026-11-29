@@ -13,4 +13,6 @@ export const updatePostSchema = z.object({
 
 export const postIdParamSchema = z.object({id: objectIdSchema});
 
+export const userIdParamSchema = z.object({userId: objectIdSchema});
+
 export {paginationQuerySchema};

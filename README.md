@@ -12,6 +12,12 @@ Backend API for a social app, built with Express, TypeScript and MongoDB (Mongoo
 - Google sign-in
 
 **User**
+- Profile: view my profile, view another user's profile, update my profile (the password hash and other sensitive fields are never returned)
+- Follow / unfollow, followers and following lists (no self follow, no duplicate follow)
+- Follow requests for private accounts (accept / reject)
+- User search and follow suggestions (people followed by the people I follow, then popular users)
+- Account settings: public / private profile and change password
+- Privacy rules: the content of a private account (posts, comments, followers, following) is visible only to its owner and to accepted followers
 - Upload / delete the profile picture (multer, local `uploads/` folder or AWS S3)
 - Presigned url to upload the picture straight to S3 (a lambda saves the key in the database)
 
@@ -50,6 +56,7 @@ src
 ├── app
 │   ├── auth        route > controller > service
 │   ├── user        route > controller > service > repository > model
+│   ├── follow      follow / unfollow, requests, suggestions, privacy rules
 │   ├── post        route > controller > service > repository > model
 │   └── comment     route > controller > service > repository > model
 ├── lib
@@ -78,15 +85,30 @@ Every endpoint except the auth ones needs a logged in user (the `access_token` c
 | POST | `/api/auth/reset-password` | Reset the password with an OTP |
 | POST | `/api/auth/login-google` | Login with a Google ID token |
 | POST | `/api/auth/refresh-token` | Get a new token pair |
+| GET | `/api/user/me` | My profile with followers / following counts |
+| PATCH | `/api/user/me` | Update my profile (`userName`, `phoneNumber`, `gender`, `bio`) |
+| PATCH | `/api/user/me/settings` | Account settings: `{ "isPrivate": true }` makes the profile private (switching to public accepts the pending requests) |
+| PATCH | `/api/user/me/password` | Change the password (`currentPassword`, `newPassword`) |
+| GET | `/api/user/me/follow-requests?page=1&limit=10` | Pending follow requests sent to me |
+| POST | `/api/user/me/follow-requests/:followerId/accept` | Accept a follow request |
+| DELETE | `/api/user/me/follow-requests/:followerId` | Reject a follow request |
+| GET | `/api/user/search?q=ali&page=1&limit=10` | Search users by name |
+| GET | `/api/user/suggestions?limit=10` | Users I may want to follow |
+| GET | `/api/user/:id` | View a user's profile (limited info for a private account that I do not follow) |
+| POST | `/api/user/:id/follow` | Follow a user (a private account receives a request) |
+| DELETE | `/api/user/:id/follow` | Unfollow a user (or cancel my follow request) |
+| GET | `/api/user/:id/followers?page=1&limit=10` | Followers of a user |
+| GET | `/api/user/:id/following?page=1&limit=10` | Users that a user follows |
 | POST | `/api/user/upload-profile-pic` | Upload a profile picture (form-data field `pp`) |
 | POST | `/api/user/get-presigned-url` | Get a temporary url to upload the picture to S3 (`fileName`, `contentType`) |
 | DELETE | `/api/user/delete-profile-pic` | Delete the profile picture |
 | POST | `/api/post` | Create a post (`content`, optional `allowsComments`) |
 | GET | `/api/post?page=1&limit=10` | Get the posts of the logged in user |
-| GET | `/api/post/:id` | Get one post |
+| GET | `/api/post/user/:userId?page=1&limit=10` | Get the posts of a user (private accounts: followers only) |
+| GET | `/api/post/:id` | Get one post (private accounts: followers only) |
 | PATCH | `/api/post/:id` | Update a post (owner only) |
 | DELETE | `/api/post/:id` | Delete a post (owner only) |
-| POST | `/api/comment` | Create a comment on a post (`postId`, `content`, optional `parentId` to reply) |
+| POST | `/api/comment` | Create a comment on a post (`postId`, `content`, optional `parentId` to reply; private accounts: followers only) |
 | GET | `/api/comment/post/:postId?page=1&limit=10` | Get the comments of a post |
 | GET | `/api/comment/:id` | Get one comment |
 | PATCH | `/api/comment/:id` | Update a comment (owner only) |
@@ -130,7 +152,7 @@ Without it, notifications are only printed in the terminal.
 
 Import these files in Postman (**Import** button):
 
-- [`docs/postman/social-app.postman_collection.json`](docs/postman/social-app.postman_collection.json): the **Social-App API** collection (folders `auth`, `user`, `post` and `comment`)
+- [`docs/postman/social-app.postman_collection.json`](docs/postman/social-app.postman_collection.json): the **Social-App API** collection (folders `auth`, `user`, `follow`, `post` and `comment`)
 - [`docs/postman/social-app-local.postman_environment.json`](docs/postman/social-app-local.postman_environment.json): the **Social-App Local** environment (`baseUrl = http://localhost:3001`)
 
 Or read the published documentation: [Social-App API docs](https://documenter.getpostman.com/view/49920929/2sBYHbqarU)

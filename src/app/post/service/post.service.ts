@@ -1,20 +1,18 @@
 import {inject, injectable} from "tsyringe";
 import {Types} from "mongoose";
 import {TOKENS} from "../../../lib/di/tokens";
-import {ICacheProvider} from "../../../pkg/cache/cache.interface";
 import {PostRepository} from "../repository/post.repository";
+import {PrivacyService} from "../../follow/service/privacy.service";
 import {PostDocument} from "../model/post.model";
 import {CreatePostDto, UpdatePostDto} from "../dto/post.dto";
 import {PaginationDto} from "../../../lib/validation/common";
 import {notPostOwner, postNotFound} from "../errors";
 
-export const postCacheKey = (postId: string) => `GET:/api/post/${postId}`;
-
 @injectable()
 export class PostService {
     constructor(
         @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository,
-        @inject(TOKENS.CacheProvider) private readonly cacheProvider: ICacheProvider
+        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService
     ) {
     }
 
@@ -26,14 +24,22 @@ export class PostService {
         });
     }
 
-    getPostById = async (postId: string): Promise<PostDocument> => {
+    getPostById = async (postId: string, viewerId: string): Promise<PostDocument> => {
         const post = await this.postRepository.findActiveById(postId, true);
         if (!post) throw postNotFound;
+        const author: any = post.userId;
+        const ownerId = (author?._id ?? author).toString();
+        await this.privacyService.assertCanViewContent(viewerId, ownerId);
         return post;
     }
 
     getUserPosts = async (userId: string, pagination: PaginationDto) => {
         return this.paginate({userId: new Types.ObjectId(userId)}, pagination);
+    }
+
+    getPostsByUser = async (viewerId: string, ownerId: string, pagination: PaginationDto) => {
+        await this.privacyService.assertCanViewContent(viewerId, ownerId);
+        return this.paginate({userId: new Types.ObjectId(ownerId)}, pagination);
     }
 
     updatePost = async (postId: string, userId: string, dto: UpdatePostDto): Promise<PostDocument> => {
@@ -44,14 +50,12 @@ export class PostService {
             {new: true, runValidators: true}
         );
         if (!updated) throw postNotFound;
-        await this.cacheProvider.del(postCacheKey(postId));
         return updated;
     }
 
     deletePost = async (postId: string, userId: string): Promise<void> => {
         await this.getOwnedPost(postId, userId);
         await this.postRepository.update({_id: postId}, {$set: {isDeleted: true}});
-        await this.cacheProvider.del(postCacheKey(postId));
     }
 
     private getOwnedPost = async (postId: string, userId: string): Promise<PostDocument> => {

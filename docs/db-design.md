@@ -9,6 +9,9 @@
 - phoneNumber
 - gender
 - provider
+- bio
+- profilePicturePath
+- isPrivate Boolean (public / private profile)
 - createdAt
 - updatedAt
 - isDeleted
@@ -46,3 +49,13 @@
 - type ENUM('Like','Love','Care','Angry')
 - createdAt
 - updatedAt
+
+## Follow
+
+- id
+- followerId [ userId ]
+- followingId [ userId ]
+- status ENUM('pending','accepted') [ pending: follow request waiting for a private account ]
+- createdAt
+- updatedAt
+- unique index [ followerId, followingId ]

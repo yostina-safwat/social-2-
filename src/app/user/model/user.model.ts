@@ -40,6 +40,15 @@ const schema = new Schema<IUser>({
         type: String,
     },
     profilePicturePath: String,
+    bio: {
+        type: String,
+        trim: true,
+        maxlength: 200
+    },
+    isPrivate: {
+        type: Boolean,
+        default: false
+    },
     isVerified: {
         type: Boolean,
         default: false
@@ -58,5 +67,7 @@ const schema = new Schema<IUser>({
         }
     }
 });
+
+schema.index({userName: 1});
 
 export const User = model<IUser>('User', schema);

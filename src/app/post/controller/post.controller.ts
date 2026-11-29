@@ -27,9 +27,19 @@ export class PostController {
         }
     }
 
+    getByUser = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const {params, query} = res.locals.validated;
+            const data = await this.postService.getPostsByUser(getUserId(req), params.userId, query);
+            res.json({message: "posts fetched successfully", success: true, data});
+        } catch (error) {
+            next(error);
+        }
+    }
+
     getOne = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const post = await this.postService.getPostById(res.locals.validated.params.id);
+            const post = await this.postService.getPostById(res.locals.validated.params.id, getUserId(req));
             res.json({message: "post fetched successfully", success: true, data: post});
         } catch (error) {
             next(error);

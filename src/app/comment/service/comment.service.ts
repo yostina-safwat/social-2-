@@ -1,14 +1,13 @@
 import {inject, injectable} from "tsyringe";
 import {Types} from "mongoose";
 import {TOKENS} from "../../../lib/di/tokens";
-import {ICacheProvider} from "../../../pkg/cache/cache.interface";
 import {CommentRepository} from "../repository/comment.repository";
 import {PostRepository} from "../../post/repository/post.repository";
+import {PrivacyService} from "../../follow/service/privacy.service";
 import {CommentDocument} from "../model/comment.model";
 import {CreateCommentDto, UpdateCommentDto} from "../dto/comment.dto";
 import {PaginationDto} from "../../../lib/validation/common";
 import {postNotFound} from "../../post/errors";
-import {postCacheKey} from "../../post/service/post.service";
 import {
     commentNotFound,
     commentsDisabled,
@@ -22,13 +21,14 @@ export class CommentService {
     constructor(
         @inject(TOKENS.CommentRepository) private readonly commentRepository: CommentRepository,
         @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository,
-        @inject(TOKENS.CacheProvider) private readonly cacheProvider: ICacheProvider
+        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService
     ) {
     }
 
     createComment = async (userId: string, dto: CreateCommentDto): Promise<CommentDocument> => {
         const post = await this.postRepository.findActiveById(dto.postId);
         if (!post) throw postNotFound;
+        await this.privacyService.assertCanViewContent(userId, post.userId.toString());
         if (!post.allowsComments) throw commentsDisabled;
 
         if (dto.parentId) {
@@ -45,20 +45,23 @@ export class CommentService {
             parentId: dto.parentId ? new Types.ObjectId(dto.parentId) : null,
         });
         await this.postRepository.incrementCounter(dto.postId, 'commentsCount', 1);
-        await this.cacheProvider.del(postCacheKey(dto.postId));
         return comment;
     }
 
-    getPostComments = async (postId: string, {page, limit}: PaginationDto) => {
+    getPostComments = async (postId: string, viewerId: string, {page, limit}: PaginationDto) => {
         const post = await this.postRepository.findActiveById(postId);
         if (!post) throw postNotFound;
+        await this.privacyService.assertCanViewContent(viewerId, post.userId.toString());
         const {comments, total} = await this.commentRepository.findActiveByPost(postId, page, limit);
         return {comments, page, limit, total, totalPages: Math.ceil(total / limit)};
     }
 
-    getCommentById = async (commentId: string): Promise<CommentDocument> => {
+    getCommentById = async (commentId: string, viewerId: string): Promise<CommentDocument> => {
         const comment = await this.commentRepository.findActiveById(commentId, true);
         if (!comment) throw commentNotFound;
+        const post = await this.postRepository.findActiveById(comment.postId.toString());
+        if (!post) throw postNotFound;
+        await this.privacyService.assertCanViewContent(viewerId, post.userId.toString());
         return comment;
     }
 
@@ -91,6 +94,5 @@ export class CommentService {
         if (deletedCount > 0) {
             await this.postRepository.incrementCounter(postId, 'commentsCount', -deletedCount);
         }
-        await this.cacheProvider.del(postCacheKey(postId));
     }
 }
