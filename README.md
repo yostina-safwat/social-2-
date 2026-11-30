@@ -28,8 +28,17 @@ Backend API for a social app, built with Express, TypeScript and MongoDB (Mongoo
 - Create a comment (or a reply) on a post, list the comments of a post, get one, update (owner only)
 - Delete: the comment owner or the post owner
 
+**Feed**
+- A feed with my posts and the posts of the people I follow, newest first
+
 **Notifications**
+- A `notifications` collection (`recipientId`, `senderId`, `type`, `targetId`, `isRead`, `createdAt`) filled when someone follows me, requests to follow me, accepts my request, comments on my post or replies to my comment
+- List (all / unread only), unread count, mark one or all as read, delete
+- Firebase Cloud Messaging push: the front end sends `fcmToken` in the login body, the token is stored in the user's `fcmTokens` set, a welcome push is sent on login and a push is sent with every new notification (tokens that fail are removed)
 - Firebase Cloud Messaging provider (`firebase-admin`)
+
+**Robustness**
+- Zod validation on every route (auth included), upload size / type limits, one error handler that maps JWT, Mongoose, duplicate key, multer and bad JSON errors to the right status code, 404 for unknown routes, graceful shutdown
 
 ## Tech
 
@@ -80,7 +89,7 @@ Every endpoint except the auth ones needs a logged in user (the `access_token` c
 |---|---|---|
 | POST | `/api/auth/register` | Create a user and send a verification code |
 | POST | `/api/auth/verify-account` | Verify the account with the code |
-| POST | `/api/auth/login` | Login (sets `access_token` and `refresh_token` cookies) |
+| POST | `/api/auth/login` | Login, optional `fcmToken` for push notifications (sets `access_token` and `refresh_token` cookies) |
 | POST | `/api/auth/send-otp` | Send a new OTP |
 | POST | `/api/auth/reset-password` | Reset the password with an OTP |
 | POST | `/api/auth/login-google` | Login with a Google ID token |
@@ -102,6 +111,7 @@ Every endpoint except the auth ones needs a logged in user (the `access_token` c
 | POST | `/api/user/upload-profile-pic` | Upload a profile picture (form-data field `pp`) |
 | POST | `/api/user/get-presigned-url` | Get a temporary url to upload the picture to S3 (`fileName`, `contentType`) |
 | DELETE | `/api/user/delete-profile-pic` | Delete the profile picture |
+| GET | `/api/post/feed?page=1&limit=10` | Feed: my posts and the posts of the people I follow |
 | POST | `/api/post` | Create a post (`content`, optional `allowsComments`) |
 | GET | `/api/post?page=1&limit=10` | Get the posts of the logged in user |
 | GET | `/api/post/user/:userId?page=1&limit=10` | Get the posts of a user (private accounts: followers only) |
@@ -113,6 +123,11 @@ Every endpoint except the auth ones needs a logged in user (the `access_token` c
 | GET | `/api/comment/:id` | Get one comment |
 | PATCH | `/api/comment/:id` | Update a comment (owner only) |
 | DELETE | `/api/comment/:id` | Delete a comment (comment owner or post owner) |
+| GET | `/api/notification?page=1&limit=10&unread=true` | My notifications (`unread=true` for the unread ones only) |
+| GET | `/api/notification/unread-count` | Number of unread notifications |
+| PATCH | `/api/notification/read-all` | Mark all my notifications as read |
+| PATCH | `/api/notification/:id/read` | Mark one notification as read |
+| DELETE | `/api/notification/:id` | Delete a notification |
 
 Responses look like `{ "message": "...", "success": true, "data": ... }`, errors like `{ "message": "...", "success": false }`.
 
@@ -146,7 +161,7 @@ The Firebase provider sends push notifications with `firebase-admin`. Download a
 FIREBASE_SERVICE_ACCOUNT_PATH=./firebase-service-account.json
 ```
 
-Without it, notifications are only printed in the terminal.
+Without it, notifications are only printed in the terminal. The front end gets the token from Firebase and sends it as `fcmToken` in the login body.
 
 ## Postman
 

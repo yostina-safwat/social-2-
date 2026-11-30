@@ -18,6 +18,15 @@ export class PostController {
         }
     }
 
+    getFeed = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const data = await this.postService.getFeed(getUserId(req), res.locals.validated.query);
+            res.json({message: "feed fetched successfully", success: true, data});
+        } catch (error) {
+            next(error);
+        }
+    }
+
     getAll = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const data = await this.postService.getUserPosts(getUserId(req), res.locals.validated.query);

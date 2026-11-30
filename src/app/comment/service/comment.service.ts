@@ -4,6 +4,8 @@ import {TOKENS} from "../../../lib/di/tokens";
 import {CommentRepository} from "../repository/comment.repository";
 import {PostRepository} from "../../post/repository/post.repository";
 import {PrivacyService} from "../../follow/service/privacy.service";
+import {NotificationService} from "../../notification/service/notification.service";
+import {NotificationType} from "../../notification/interface/notification.interface";
 import {CommentDocument} from "../model/comment.model";
 import {CreateCommentDto, UpdateCommentDto} from "../dto/comment.dto";
 import {PaginationDto} from "../../../lib/validation/common";
@@ -21,7 +23,8 @@ export class CommentService {
     constructor(
         @inject(TOKENS.CommentRepository) private readonly commentRepository: CommentRepository,
         @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository,
-        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService
+        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService,
+        @inject(TOKENS.NotificationService) private readonly notificationService: NotificationService
     ) {
     }
 
@@ -31,11 +34,13 @@ export class CommentService {
         await this.privacyService.assertCanViewContent(userId, post.userId.toString());
         if (!post.allowsComments) throw commentsDisabled;
 
+        let parentOwnerId: string | null = null;
         if (dto.parentId) {
             const parent = await this.commentRepository.findActiveById(dto.parentId);
             if (!parent || parent.postId.toString() !== dto.postId || parent.parentId) {
                 throw invalidParentComment;
             }
+            parentOwnerId = parent.userId.toString();
         }
 
         const comment = await this.commentRepository.create({
@@ -45,6 +50,20 @@ export class CommentService {
             parentId: dto.parentId ? new Types.ObjectId(dto.parentId) : null,
         });
         await this.postRepository.incrementCounter(dto.postId, 'commentsCount', 1);
+        await this.notificationService.notify({
+            recipientId: post.userId.toString(),
+            senderId: userId,
+            type: NotificationType.COMMENT,
+            targetId: dto.postId,
+        });
+        if (parentOwnerId && parentOwnerId !== post.userId.toString()) {
+            await this.notificationService.notify({
+                recipientId: parentOwnerId,
+                senderId: userId,
+                type: NotificationType.REPLY,
+                targetId: dto.postId,
+            });
+        }
         return comment;
     }
 

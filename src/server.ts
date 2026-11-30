@@ -1,16 +1,34 @@
 import 'reflect-metadata';
 import http from "node:http";
 import {createApp} from "./app";
-import {connectDB} from "./lib/db/connection";
+import {connectDB, disconnectDB} from "./lib/db/connection";
 import {env} from "./lib/config/env";
 
 const app = createApp();
 
 const server = http.createServer(app);
 
-connectDB().then(() => {
-    server.listen(env.port, () => console.log(`Server is running on port ${env.port}`));
-});
+async function shutdown(signal: string): Promise<void> {
+    console.log(`${signal} received, shutting down`);
+    server.close(async () => {
+        await disconnectDB();
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+}
 
-process.on("SIGINT", () => server.close());
-process.on("SIGTERM", () => server.close());
+async function start(): Promise<void> {
+    try {
+        await connectDB();
+    } catch (error) {
+        console.log('fail to connect to DB', error);
+        process.exit(1);
+    }
+    server.listen(env.port, () => console.log(`Server is running on port ${env.port}`));
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('unhandledRejection', (reason) => console.log('unhandled rejection', reason));
+
+start();

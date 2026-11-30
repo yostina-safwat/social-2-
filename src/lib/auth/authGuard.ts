@@ -8,7 +8,7 @@ import "../interface/request.interface";
 export function authGuard(req: Request, res: Response, next: NextFunction): void {
     try {
         const token = req.cookies.access_token;
-        if (!token) throw new AppError('no token provided', 403);
+        if (!token) throw new AppError('no token provided', 401);
         req.user = jwt.verify(token, env.jwt.accessSecret) as TUserPayload;
         next();
     } catch (error) {

@@ -20,6 +20,7 @@ postRouter.use(authGuard);
 
 postRouter.post('/', validate({body: createPostSchema}), postController.create);
 postRouter.get('/', validate({query: paginationQuerySchema}), postController.getAll);
+postRouter.get('/feed', validate({query: paginationQuerySchema}), postController.getFeed);
 postRouter.get('/user/:userId', validate({params: userIdParamSchema, query: paginationQuerySchema}), postController.getByUser);
 postRouter.get('/:id', validate({params: postIdParamSchema}), postController.getOne);
 postRouter.patch('/:id', validate({params: postIdParamSchema, body: updatePostSchema}), postController.update);

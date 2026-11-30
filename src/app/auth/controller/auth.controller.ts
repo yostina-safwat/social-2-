@@ -12,7 +12,7 @@ export class AuthController {
 
     register = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const user = await this.authService.register(req.body);
+            const user = await this.authService.register(res.locals.validated.body);
             res.status(201).json({message: 'User created successfully', success: true, data: user});
         } catch (error) {
             next(error);
@@ -21,7 +21,7 @@ export class AuthController {
 
     verifyAccount = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            await this.authService.verifyAccount(req.body);
+            await this.authService.verifyAccount(res.locals.validated.body);
             res.status(200).json({message: 'Account verified successfully', success: true});
         } catch (error) {
             next(error);
@@ -30,7 +30,7 @@ export class AuthController {
 
     login = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const {accessToken, refreshToken} = await this.authService.login(req.body);
+            const {accessToken, refreshToken} = await this.authService.login(res.locals.validated.body);
             setCookies(res, accessToken, refreshToken);
             res.status(200).json({message: 'Logged in successfully', success: true});
         } catch (error) {
@@ -40,7 +40,7 @@ export class AuthController {
 
     sendOtp = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            await this.authService.sendOtp(req.body);
+            await this.authService.sendOtp(res.locals.validated.body);
             res.status(200).json({message: 'OTP sent successfully', success: true});
         } catch (error) {
             next(error);
@@ -49,7 +49,7 @@ export class AuthController {
 
     resetPassword = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            await this.authService.resetPassword(req.body);
+            await this.authService.resetPassword(res.locals.validated.body);
             res.status(200).json({message: 'Password reset successfully', success: true});
         } catch (error) {
             next(error);
@@ -58,7 +58,7 @@ export class AuthController {
 
     loginWithGoogle = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const {accessToken, refreshToken} = await this.authService.loginWithGoogle(req.body.idToken);
+            const {accessToken, refreshToken} = await this.authService.loginWithGoogle(res.locals.validated.body.idToken, res.locals.validated.body.fcmToken);
             setCookies(res, accessToken, refreshToken);
             res.status(200).json({message: 'Logged in successfully', success: true});
         } catch (error) {

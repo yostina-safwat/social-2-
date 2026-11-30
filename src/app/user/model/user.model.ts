@@ -53,6 +53,11 @@ const schema = new Schema<IUser>({
         type: Boolean,
         default: false
     },
+    fcmTokens: {
+        type: [String],
+        default: [],
+        select: false
+    },
     isDeleted: {
         type: Boolean,
         default: false

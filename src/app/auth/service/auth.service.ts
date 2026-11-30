@@ -14,6 +14,7 @@ import {verifyGoogleToken} from "../../../lib/utils/google-auth";
 import {AppError} from "../../../lib/error/error";
 import {env} from "../../../lib/config/env";
 import {Provider} from "../enum";
+import {INotificationProvider} from "../../../pkg/notification/notification.interface";
 import {TUserPayload} from "../../../lib/interface/userPayload.interface";
 
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -25,7 +26,8 @@ export class AuthService {
     constructor(
         @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
         @inject(TOKENS.CacheProvider) private readonly cacheProvider: ICacheProvider,
-        @inject(TOKENS.MailProvider) private readonly mailProvider: MailProvider
+        @inject(TOKENS.MailProvider) private readonly mailProvider: MailProvider,
+        @inject(TOKENS.NotificationProvider) private readonly notificationProvider: INotificationProvider
     ) {
     }
 
@@ -78,9 +80,20 @@ export class AuthService {
         }
 
         await this.cacheProvider.del(attemptsKey);
+        await this.registerDevice(user._id.toString(), user.userName, loginDto.fcmToken);
         const accessToken = generateAccessToken({sub: user._id.toString(), userName: user.userName});
         const refreshToken = generateRefreshToken({sub: user._id.toString(), userName: user.userName});
         return {accessToken, refreshToken};
+    }
+
+    private registerDevice = async (userId: string, userName: string, fcmToken?: string): Promise<void> => {
+        if (!fcmToken) return;
+        await this.userRepository.update({_id: userId}, {$addToSet: {fcmTokens: fcmToken}});
+        try {
+            await this.notificationProvider.send(fcmToken, 'Welcome', `Welcome back ${userName}`);
+        } catch (error) {
+            console.log('failed to send welcome notification', error);
+        }
     }
 
     sendOtp = async (sendOtpDto: SendOtpDto): Promise<void> => {
@@ -102,7 +115,7 @@ export class AuthService {
         await this.cacheProvider.del(`${this.sendOtpKey}${user._id.toString()}`);
     }
 
-    loginWithGoogle = async (idToken: string) => {
+    loginWithGoogle = async (idToken: string, fcmToken?: string) => {
         const payload = await verifyGoogleToken(idToken);
         if (!payload || !payload.email) throw new AppError('no payload provided', 400);
 
@@ -115,6 +128,7 @@ export class AuthService {
                 isVerified: true,
             });
         }
+        await this.registerDevice(user._id.toString(), user.userName, fcmToken);
         const tokenPayload = {sub: user._id.toString(), userName: user.userName};
         return {
             accessToken: generateAccessToken(tokenPayload),

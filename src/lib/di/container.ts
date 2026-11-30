@@ -18,6 +18,9 @@ import {FollowRepository} from '../../app/follow/repository/follow.repository';
 import {FollowService} from '../../app/follow/service/follow.service';
 import {PrivacyService} from '../../app/follow/service/privacy.service';
 import {FollowController} from '../../app/follow/controller/follow.controller';
+import {NotificationRepository} from '../../app/notification/repository/notification.repository';
+import {NotificationService} from '../../app/notification/service/notification.service';
+import {NotificationController} from '../../app/notification/controller/notification.controller';
 import {AuthService} from '../../app/auth/service/auth.service';
 import {AuthController} from '../../app/auth/controller/auth.controller';
 
@@ -30,7 +33,9 @@ container.registerSingleton<UserRepository>(TOKENS.UserRepository, UserRepositor
 container.registerSingleton<PostRepository>(TOKENS.PostRepository, PostRepository);
 container.registerSingleton<CommentRepository>(TOKENS.CommentRepository, CommentRepository);
 container.registerSingleton<FollowRepository>(TOKENS.FollowRepository, FollowRepository);
+container.registerSingleton<NotificationRepository>(TOKENS.NotificationRepository, NotificationRepository);
 
+container.registerSingleton<NotificationService>(TOKENS.NotificationService, NotificationService);
 container.registerSingleton<PrivacyService>(TOKENS.PrivacyService, PrivacyService);
 container.registerSingleton<FollowService>(TOKENS.FollowService, FollowService);
 
@@ -38,7 +43,7 @@ container.registerSingleton<AuthService>(TOKENS.AuthService, AuthService);
 container.registerSingleton<UserService>(TOKENS.UserService, UserService);
 container.registerSingleton<PostService>(TOKENS.PostService, PostService);
 container.registerSingleton<CommentService>(TOKENS.CommentService, CommentService);
-
+container.registerSingleton<NotificationController>(TOKENS.NotificationController, NotificationController);
 container.registerSingleton<AuthController>(TOKENS.AuthController, AuthController);
 container.registerSingleton<UserController>(TOKENS.UserController, UserController);
 container.registerSingleton<PostController>(TOKENS.PostController, PostController);

@@ -3,6 +3,8 @@ import {TOKENS} from "../../../lib/di/tokens";
 import {UserRepository} from "../../user/repository/user.repository";
 import {FollowRepository} from "../repository/follow.repository";
 import {PrivacyService} from "./privacy.service";
+import {NotificationService} from "../../notification/service/notification.service";
+import {NotificationType} from "../../notification/interface/notification.interface";
 import {FollowStatus} from "../interface/follow.interface";
 import {PaginationDto} from "../../../lib/validation/common";
 import {userNotExist} from "../../user/errors";
@@ -19,7 +21,8 @@ export class FollowService {
     constructor(
         @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
         @inject(TOKENS.FollowRepository) private readonly followRepository: FollowRepository,
-        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService
+        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService,
+        @inject(TOKENS.NotificationService) private readonly notificationService: NotificationService
     ) {
     }
 
@@ -41,6 +44,12 @@ export class FollowService {
             if (error?.code === 11000) throw alreadyFollowing;
             throw error;
         }
+        await this.notificationService.notify({
+            recipientId: targetId,
+            senderId: followerId,
+            type: status === FollowStatus.PENDING ? NotificationType.FOLLOW_REQUEST : NotificationType.FOLLOW,
+            targetId: followerId,
+        });
         return {status};
     }
 
@@ -72,6 +81,12 @@ export class FollowService {
             {$set: {status: FollowStatus.ACCEPTED}}
         );
         if (!updated) throw followRequestNotFound;
+        await this.notificationService.notify({
+            recipientId: followerId,
+            senderId: userId,
+            type: NotificationType.FOLLOW_ACCEPTED,
+            targetId: userId,
+        });
     }
 
     rejectFollowRequest = async (userId: string, followerId: string): Promise<void> => {

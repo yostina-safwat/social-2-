@@ -2,6 +2,7 @@ import {inject, injectable} from "tsyringe";
 import {Types} from "mongoose";
 import {TOKENS} from "../../../lib/di/tokens";
 import {PostRepository} from "../repository/post.repository";
+import {FollowRepository} from "../../follow/repository/follow.repository";
 import {PrivacyService} from "../../follow/service/privacy.service";
 import {PostDocument} from "../model/post.model";
 import {CreatePostDto, UpdatePostDto} from "../dto/post.dto";
@@ -12,7 +13,8 @@ import {notPostOwner, postNotFound} from "../errors";
 export class PostService {
     constructor(
         @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository,
-        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService
+        @inject(TOKENS.PrivacyService) private readonly privacyService: PrivacyService,
+        @inject(TOKENS.FollowRepository) private readonly followRepository: FollowRepository
     ) {
     }
 
@@ -31,6 +33,12 @@ export class PostService {
         const ownerId = (author?._id ?? author).toString();
         await this.privacyService.assertCanViewContent(viewerId, ownerId);
         return post;
+    }
+
+    getFeed = async (userId: string, pagination: PaginationDto) => {
+        const followingIds = await this.followRepository.getFollowingIds(userId);
+        const authors = [userId, ...followingIds].map(id => new Types.ObjectId(id));
+        return this.paginate({userId: {$in: authors}}, pagination);
     }
 
     getUserPosts = async (userId: string, pagination: PaginationDto) => {

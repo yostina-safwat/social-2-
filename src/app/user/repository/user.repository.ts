@@ -18,6 +18,10 @@ export class UserRepository extends AbstractRepository<IUser> {
         return User.findOne({email: email});
     }
 
+    async findWithTokens(id: string): Promise<UserDocument | null> {
+        return User.findOne({_id: id, isDeleted: false}).select('+fcmTokens');
+    }
+
     async findActiveById(id: string): Promise<UserDocument | null> {
         return User.findOne({_id: id, isDeleted: false});
     }

@@ -14,4 +14,5 @@ export interface IUser {
     isPrivate?: boolean;
     isVerified?: boolean;
     isDeleted?: boolean;
+    fcmTokens?: string[];
 }

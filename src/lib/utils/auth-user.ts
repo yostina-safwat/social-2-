@@ -3,6 +3,6 @@ import {AppError} from "../error/error";
 
 export function getUserId(req: Request): string {
     const userId = req.user?.sub;
-    if (!userId) throw new AppError('no token provided', 403);
+    if (!userId) throw new AppError('no token provided', 401);
     return userId;
 }
