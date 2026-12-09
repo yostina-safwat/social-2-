@@ -32,10 +32,24 @@ Backend API for a social app, built with Express, TypeScript and MongoDB (Mongoo
 - A feed with my posts and the posts of the people I follow, newest first
 
 **Notifications**
-- A `notifications` collection (`recipientId`, `senderId`, `type`, `targetId`, `isRead`, `createdAt`) filled when someone follows me, requests to follow me, accepts my request, comments on my post or replies to my comment
-- List (all / unread only), unread count, mark one or all as read, delete
+- A `notifications` collection (`recipientId`, `senderId`, `type`, `targetId`, `isSeen`, `createdAt`) filled when someone follows me, requests to follow me, accepts my request, comments on my post or replies to my comment (never for my own actions)
+- List (all / unseen only), unseen count, mark one or all as seen, delete
+- A notification is deleted automatically when the comment it points to is deleted
 - Firebase Cloud Messaging push: the front end sends `fcmToken` in the login body, the token is stored in the user's `fcmTokens` set, a welcome push is sent on login and a push is sent with every new notification (tokens that fail are removed)
 - Firebase Cloud Messaging provider (`firebase-admin`)
+
+**GraphQL**
+- One endpoint, `POST /api/graphql`, built with `graphql` and `graphql-http`
+- Schema in code: object types, input types, queries and mutations for profiles, posts, feed, comments (nested replies), notifications and message history
+- Context: the JWT (`access_token` cookie or `Authorization: Bearer <token>`) is verified in the context, every query and mutation requires authentication and answers `UNAUTHENTICATED` otherwise
+- Resolvers call the same services as the REST api, validate ids and inputs with zod (`BAD_USER_INPUT`), and nested fields (`author`, `comments`, `replies`, `sender`) have their own field resolvers
+- Errors are mapped to `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `BAD_USER_INPUT` or `INTERNAL_SERVER_ERROR` (internal details are never returned)
+
+**Real time chat (Socket.io)**
+- `io.use` authenticates the socket with `socket.handshake.auth.token`, stores `socket.data.userId` and joins the personal room `user:<userId>`
+- `send_message` `{ receiverId, content }` saves the message in MongoDB and emits `new_message` only to `user:<receiverId>` (the sender gets an acknowledgement), the history is read with the GraphQL `messageHistory` query
+- `typing` `{ receiverId }` is forwarded as `user_typing` to the receiver
+- `user_online` / `user_offline` are sent to the users related to me (followers and following) when my first socket connects and my last socket disconnects, and `online_users` gives the online contacts when connecting
 
 **Robustness**
 - Zod validation on every route (auth included), upload size / type limits, one error handler that maps JWT, Mongoose, duplicate key, multer and bad JSON errors to the right status code, 404 for unknown routes, graceful shutdown
@@ -89,7 +103,7 @@ Every endpoint except the auth ones needs a logged in user (the `access_token` c
 |---|---|---|
 | POST | `/api/auth/register` | Create a user and send a verification code |
 | POST | `/api/auth/verify-account` | Verify the account with the code |
-| POST | `/api/auth/login` | Login, optional `fcmToken` for push notifications (sets `access_token` and `refresh_token` cookies) |
+| POST | `/api/auth/login` | Login, optional `fcmToken` for push notifications (sets `access_token` and `refresh_token` cookies and returns `data.accessToken` for sockets / GraphQL clients) |
 | POST | `/api/auth/send-otp` | Send a new OTP |
 | POST | `/api/auth/reset-password` | Reset the password with an OTP |
 | POST | `/api/auth/login-google` | Login with a Google ID token |
@@ -119,14 +133,15 @@ Every endpoint except the auth ones needs a logged in user (the `access_token` c
 | PATCH | `/api/post/:id` | Update a post (owner only) |
 | DELETE | `/api/post/:id` | Delete a post (owner only) |
 | POST | `/api/comment` | Create a comment on a post (`postId`, `content`, optional `parentId` to reply; private accounts: followers only) |
-| GET | `/api/comment/post/:postId?page=1&limit=10` | Get the comments of a post |
+| GET | `/api/comment/post/:postId?page=1&limit=10` | Main comments of a post, each one with its replies |
+| POST | `/api/graphql` | GraphQL endpoint (see *GraphQL* below) |
 | GET | `/api/comment/:id` | Get one comment |
 | PATCH | `/api/comment/:id` | Update a comment (owner only) |
 | DELETE | `/api/comment/:id` | Delete a comment (comment owner or post owner) |
-| GET | `/api/notification?page=1&limit=10&unread=true` | My notifications (`unread=true` for the unread ones only) |
-| GET | `/api/notification/unread-count` | Number of unread notifications |
-| PATCH | `/api/notification/read-all` | Mark all my notifications as read |
-| PATCH | `/api/notification/:id/read` | Mark one notification as read |
+| GET | `/api/notification?page=1&limit=10&unseen=true` | My notifications (`unseen=true` for the unseen ones only) |
+| GET | `/api/notification/unseen-count` | Number of unseen notifications |
+| PATCH | `/api/notification/seen-all` | Mark all my notifications as seen |
+| PATCH | `/api/notification/:id/seen` | Mark one notification as seen |
 | DELETE | `/api/notification/:id` | Delete a notification |
 
 Responses look like `{ "message": "...", "success": true, "data": ... }`, errors like `{ "message": "...", "success": false }`.
@@ -153,6 +168,48 @@ For the presigned url flow, the client sends a `PUT` request with the file to th
 
 Never commit `.env` or the keys.
 
+## GraphQL
+
+Send a POST request to `http://localhost:3001/api/graphql` after logging in (the cookie is reused), or add the header `Authorization: Bearer <accessToken>` using the `accessToken` returned by the login response.
+
+```graphql
+query {
+  me { id userName followersCount followingCount }
+  feed(page: 1, limit: 10) {
+    total
+    posts { id content author { userName } comments(limit: 3) { comments { content replies { content } } } }
+  }
+  notifications(unseen: true) { notifications { id type isSeen sender { userName } } }
+  unseenNotificationsCount { count }
+  messageHistory(userId: "<user id>", page: 1, limit: 20) { messages { content sender { userName } createdAt } }
+}
+
+mutation {
+  addPost(input: { content: "hello" }) { id content }
+  addComment(input: { postId: "<post id>", content: "nice", parentId: "<comment id>" }) { id }
+  markAllNotificationsSeen { updated }
+}
+```
+
+Queries: `me`, `user`, `searchUsers`, `feed`, `post`, `userPosts`, `comment`, `comments`, `notifications`, `unseenNotificationsCount`, `messageHistory`, `conversations`.
+Mutations: `updateProfile`, `follow`, `unfollow`, `addPost`, `updatePost`, `deletePost`, `addComment`, `updateComment`, `deleteComment`, `markNotificationSeen`, `markAllNotificationsSeen`, `deleteNotification`.
+
+## Socket.io chat
+
+```js
+const socket = io("http://localhost:3001", { auth: { token: accessToken } });
+
+socket.on("connect_error", err => console.log(err.message));
+socket.on("online_users", ({ userIds }) => {});
+socket.on("user_online", ({ userId }) => {});
+socket.on("user_offline", ({ userId }) => {});
+socket.on("new_message", message => {});
+socket.on("user_typing", ({ userId, isTyping }) => {});
+
+socket.emit("send_message", { receiverId, content: "hi" }, ack => console.log(ack));
+socket.emit("typing", { receiverId });
+```
+
 ## Firebase notifications
 
 The Firebase provider sends push notifications with `firebase-admin`. Download a service account key from the Firebase console (project settings, service accounts, generate a new private key), keep the file outside git and set its path:
@@ -167,7 +224,7 @@ Without it, notifications are only printed in the terminal. The front end gets t
 
 Import these files in Postman (**Import** button):
 
-- [`docs/postman/social-app.postman_collection.json`](docs/postman/social-app.postman_collection.json): the **Social-App API** collection (folders `auth`, `user`, `follow`, `post`, `comment` and `notification`)
+- [`docs/postman/social-app.postman_collection.json`](docs/postman/social-app.postman_collection.json): the **Social-App API** collection (folders `auth`, `user`, `follow`, `post`, `comment`, `notification` and `graphql`)
 - [`docs/postman/social-app-local.postman_environment.json`](docs/postman/social-app-local.postman_environment.json): the **Social-App Local** environment (`baseUrl = http://localhost:3001`)
 
 Or read the published documentation: [Social-App API docs](https://documenter.getpostman.com/view/49920929/2sBYHbqarU)

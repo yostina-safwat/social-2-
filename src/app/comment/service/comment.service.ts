@@ -54,14 +54,16 @@ export class CommentService {
             recipientId: post.userId.toString(),
             senderId: userId,
             type: NotificationType.COMMENT,
-            targetId: dto.postId,
+            targetId: comment._id.toString(),
+            postId: dto.postId,
         });
         if (parentOwnerId && parentOwnerId !== post.userId.toString()) {
             await this.notificationService.notify({
                 recipientId: parentOwnerId,
                 senderId: userId,
                 type: NotificationType.REPLY,
-                targetId: dto.postId,
+                targetId: comment._id.toString(),
+                postId: dto.postId,
             });
         }
         return comment;
@@ -72,7 +74,17 @@ export class CommentService {
         if (!post) throw postNotFound;
         await this.privacyService.assertCanViewContent(viewerId, post.userId.toString());
         const {comments, total} = await this.commentRepository.findActiveByPost(postId, page, limit);
-        return {comments, page, limit, total, totalPages: Math.ceil(total / limit)};
+        const replies = await this.commentRepository.findActiveReplies(comments.map(comment => comment._id.toString()));
+        const repliesByParent = new Map<string, CommentDocument[]>();
+        for (const reply of replies) {
+            const key = reply.parentId!.toString();
+            repliesByParent.set(key, [...(repliesByParent.get(key) ?? []), reply]);
+        }
+        const withReplies = comments.map(comment => ({
+            ...comment.toJSON(),
+            replies: repliesByParent.get(comment._id.toString()) ?? [],
+        }));
+        return {comments: withReplies, page, limit, total, totalPages: Math.ceil(total / limit)};
     }
 
     getCommentById = async (commentId: string, viewerId: string): Promise<CommentDocument> => {
@@ -109,9 +121,11 @@ export class CommentService {
         const isPostOwner = post.userId.toString() === userId;
         if (!isCommentOwner && !isPostOwner) throw notAllowedToDeleteComment;
 
-        const deletedCount = await this.commentRepository.softDeleteWithReplies(commentId);
+        const ids = await this.commentRepository.findActiveIdsWithReplies(commentId);
+        const deletedCount = await this.commentRepository.softDeleteByIds(ids);
         if (deletedCount > 0) {
             await this.postRepository.incrementCounter(postId, 'commentsCount', -deletedCount);
         }
+        await this.notificationService.deleteByTargets(ids, [NotificationType.COMMENT, NotificationType.REPLY]);
     }
 }

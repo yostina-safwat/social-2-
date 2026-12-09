@@ -12,6 +12,11 @@ export class NotificationRepository extends AbstractRepository<INotification> {
         super(Notification);
     }
 
+    async deleteMany(filter: QueryFilter<INotification>): Promise<number> {
+        const result = await Notification.deleteMany(filter);
+        return result.deletedCount;
+    }
+
     async findPaginated(filter: QueryFilter<INotification>, page: number, limit: number): Promise<{ items: NotificationDocument[]; total: number }> {
         const [items, total] = await Promise.all([
             this.getMany(filter, {sort: {createdAt: -1}, skip: (page - 1) * limit, limit, populate: senderPopulate}),

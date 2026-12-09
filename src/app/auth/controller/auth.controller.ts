@@ -32,7 +32,7 @@ export class AuthController {
         try {
             const {accessToken, refreshToken} = await this.authService.login(res.locals.validated.body);
             setCookies(res, accessToken, refreshToken);
-            res.status(200).json({message: 'Logged in successfully', success: true});
+            res.status(200).json({message: 'Logged in successfully', success: true, data: {accessToken}});
         } catch (error) {
             next(error);
         }
@@ -60,7 +60,7 @@ export class AuthController {
         try {
             const {accessToken, refreshToken} = await this.authService.loginWithGoogle(res.locals.validated.body.idToken, res.locals.validated.body.fcmToken);
             setCookies(res, accessToken, refreshToken);
-            res.status(200).json({message: 'Logged in successfully', success: true});
+            res.status(200).json({message: 'Logged in successfully', success: true, data: {accessToken}});
         } catch (error) {
             next(error);
         }

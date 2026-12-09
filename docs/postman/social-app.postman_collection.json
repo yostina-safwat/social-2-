@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Social-App API",
-    "description": "Auth, user, follow, post and comment modules of the Social-App backend. Tokens are sent as httpOnly cookies, so run Login first and Postman will reuse the cookies for the following requests.",
+    "description": "Auth, user, follow, post, comment, notification and graphql modules of the Social-App backend. Tokens are sent as httpOnly cookies, so run Login first and Postman will reuse the cookies for the following requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1055,54 +1055,54 @@
                 }
               ]
             },
-            "description": "My notifications, newest first. Use unread=true for the unread ones only."
+            "description": "My notifications, newest first. Use unseen=true for the unseen ones only."
           }
         },
         {
-          "name": "Get Unread Count",
+          "name": "Get Unseen Count",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/notification/unread-count",
+              "raw": "{{baseUrl}}/api/notification/unseen-count",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "notification",
-                "unread-count"
+                "unseen-count"
               ]
             },
-            "description": "Number of unread notifications."
+            "description": "Number of unseen notifications."
           }
         },
         {
-          "name": "Mark All As Read",
+          "name": "Mark All As Seen",
           "request": {
             "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/notification/read-all",
+              "raw": "{{baseUrl}}/api/notification/seen-all",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "notification",
-                "read-all"
+                "seen-all"
               ]
             },
-            "description": "Marks all my notifications as read."
+            "description": "Marks all my notifications as seen."
           }
         },
         {
-          "name": "Mark As Read",
+          "name": "Mark As Seen",
           "request": {
             "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/notification/<notification id>/read",
+              "raw": "{{baseUrl}}/api/notification/<notification id>/seen",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1110,10 +1110,10 @@
                 "api",
                 "notification",
                 "<notification id>",
-                "read"
+                "seen"
               ]
             },
-            "description": "Marks one notification as read."
+            "description": "Marks one notification as seen."
           }
         },
         {
@@ -1133,6 +1133,221 @@
               ]
             },
             "description": "Deletes one notification."
+          }
+        }
+      ]
+    },
+    {
+      "name": "graphql",
+      "item": [
+        {
+          "name": "Me And Feed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Needs login (cookie) or an Authorization: Bearer header.",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query {\n  me { id userName followersCount followingCount }\n  feed(page: 1, limit: 10) {\n    total\n    posts { id content author { userName } }\n  }\n}",
+                "variables": "{}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Post With Comments And Replies",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Nested field resolvers: author, comments and replies.",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Post($id: String!) {\n  post(id: $id) {\n    id\n    content\n    author { userName }\n    comments(page: 1, limit: 10) {\n      total\n      comments { id content author { userName } replies { id content author { userName } } }\n    }\n  }\n}",
+                "variables": "{\n  \"id\": \"<post id>\"\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Add Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Creates a post.",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation AddPost($input: CreatePostInput!) {\n  addPost(input: $input) { id content }\n}",
+                "variables": "{\n  \"input\": {\n    \"content\": \"hello from graphql\"\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Add Comment Or Reply",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Send parentId to reply. The post owner (or the comment owner for a reply) gets a notification.",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation AddComment($input: CreateCommentInput!) {\n  addComment(input: $input) { id content }\n}",
+                "variables": "{\n  \"input\": {\n    \"postId\": \"<post id>\",\n    \"content\": \"nice post\"\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Notifications",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Notifications and the unseen count.",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query {\n  notifications(page: 1, limit: 10, unseen: true) {\n    notifications { id type isSeen sender { userName } }\n  }\n  unseenNotificationsCount { count }\n}",
+                "variables": "{}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Mark Notifications Seen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Marks one or all notifications as seen.",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  markAllNotificationsSeen { updated }\n}",
+                "variables": "{}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Message History",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "graphql"
+              ]
+            },
+            "description": "Chat history with a user (messages are sent with Socket.io).",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query History($userId: String!) {\n  messageHistory(userId: $userId, page: 1, limit: 20) {\n    total\n    messages { id content senderId receiverId createdAt }\n  }\n}",
+                "variables": "{\n  \"userId\": \"<user id>\"\n}"
+              }
+            }
           }
         }
       ]

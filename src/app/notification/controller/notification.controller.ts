@@ -18,28 +18,28 @@ export class NotificationController {
         }
     }
 
-    unreadCount = async (req: Request, res: Response, next: NextFunction) => {
+    unseenCount = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const data = await this.notificationService.getUnreadCount(getUserId(req));
-            res.json({message: "unread count fetched successfully", success: true, data});
+            const data = await this.notificationService.getUnseenCount(getUserId(req));
+            res.json({message: "unseen count fetched successfully", success: true, data});
         } catch (error) {
             next(error);
         }
     }
 
-    markAsRead = async (req: Request, res: Response, next: NextFunction) => {
+    markAsSeen = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const data = await this.notificationService.markAsRead(getUserId(req), res.locals.validated.params.id);
-            res.json({message: "notification marked as read", success: true, data});
+            const data = await this.notificationService.markAsSeen(getUserId(req), res.locals.validated.params.id);
+            res.json({message: "notification marked as seen", success: true, data});
         } catch (error) {
             next(error);
         }
     }
 
-    markAllAsRead = async (req: Request, res: Response, next: NextFunction) => {
+    markAllAsSeen = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const data = await this.notificationService.markAllAsRead(getUserId(req));
-            res.json({message: "notifications marked as read", success: true, data});
+            const data = await this.notificationService.markAllAsSeen(getUserId(req));
+            res.json({message: "notifications marked as seen", success: true, data});
         } catch (error) {
             next(error);
         }

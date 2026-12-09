@@ -21,6 +21,8 @@ import {FollowController} from '../../app/follow/controller/follow.controller';
 import {NotificationRepository} from '../../app/notification/repository/notification.repository';
 import {NotificationService} from '../../app/notification/service/notification.service';
 import {NotificationController} from '../../app/notification/controller/notification.controller';
+import {MessageRepository} from '../../app/message/repository/message.repository';
+import {MessageService} from '../../app/message/service/message.service';
 import {AuthService} from '../../app/auth/service/auth.service';
 import {AuthController} from '../../app/auth/controller/auth.controller';
 
@@ -34,8 +36,10 @@ container.registerSingleton<PostRepository>(TOKENS.PostRepository, PostRepositor
 container.registerSingleton<CommentRepository>(TOKENS.CommentRepository, CommentRepository);
 container.registerSingleton<FollowRepository>(TOKENS.FollowRepository, FollowRepository);
 container.registerSingleton<NotificationRepository>(TOKENS.NotificationRepository, NotificationRepository);
+container.registerSingleton<MessageRepository>(TOKENS.MessageRepository, MessageRepository);
 
 container.registerSingleton<NotificationService>(TOKENS.NotificationService, NotificationService);
+container.registerSingleton<MessageService>(TOKENS.MessageService, MessageService);
 container.registerSingleton<PrivacyService>(TOKENS.PrivacyService, PrivacyService);
 container.registerSingleton<FollowService>(TOKENS.FollowService, FollowService);
 

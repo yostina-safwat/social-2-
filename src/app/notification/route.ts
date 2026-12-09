@@ -13,7 +13,7 @@ export const notificationRouter = Router();
 notificationRouter.use(authGuard);
 
 notificationRouter.get('/', validate({query: notificationsQuerySchema}), notificationController.getAll);
-notificationRouter.get('/unread-count', notificationController.unreadCount);
-notificationRouter.patch('/read-all', notificationController.markAllAsRead);
-notificationRouter.patch('/:id/read', validate({params: notificationIdParamSchema}), notificationController.markAsRead);
+notificationRouter.get('/unseen-count', notificationController.unseenCount);
+notificationRouter.patch('/seen-all', notificationController.markAllAsSeen);
+notificationRouter.patch('/:id/seen', validate({params: notificationIdParamSchema}), notificationController.markAsSeen);
 notificationRouter.delete('/:id', validate({params: notificationIdParamSchema}), notificationController.remove);

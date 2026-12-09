@@ -18,7 +18,7 @@ export class CommentRepository extends AbstractRepository<IComment> {
     }
 
     async findActiveByPost(postId: string, page: number, limit: number): Promise<{ comments: CommentDocument[]; total: number }> {
-        const filter = {postId, isDeleted: false};
+        const filter = {postId, parentId: null, isDeleted: false};
         const [comments, total] = await Promise.all([
             this.getMany(filter, {
                 sort: {createdAt: -1},
@@ -31,10 +31,20 @@ export class CommentRepository extends AbstractRepository<IComment> {
         return {comments, total};
     }
 
-    async softDeleteWithReplies(commentId: string): Promise<number> {
-        return this.updateMany(
-            {isDeleted: false, $or: [{_id: commentId}, {parentId: commentId}]},
-            {$set: {isDeleted: true}}
+    async findActiveReplies(parentIds: string[]): Promise<CommentDocument[]> {
+        if (parentIds.length === 0) return [];
+        return this.getMany(
+            {parentId: {$in: parentIds}, isDeleted: false},
+            {sort: {createdAt: 1}, populate: authorPopulate}
         );
+    }
+
+    async findActiveIdsWithReplies(commentId: string): Promise<string[]> {
+        const rows = await Comment.find({isDeleted: false, $or: [{_id: commentId}, {parentId: commentId}]}).select('_id').lean();
+        return rows.map(row => row._id.toString());
+    }
+
+    async softDeleteByIds(ids: string[]): Promise<number> {
+        return this.updateMany({_id: {$in: ids}, isDeleted: false}, {$set: {isDeleted: true}});
     }
 }

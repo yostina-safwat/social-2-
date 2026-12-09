@@ -12,6 +12,7 @@ export interface NotifyPayload {
     senderId: string;
     type: NotificationType;
     targetId: string;
+    postId?: string;
 }
 
 const MESSAGES: Record<NotificationType, (sender: string) => { title: string; body: string }> = {
@@ -39,6 +40,7 @@ export class NotificationService {
                 senderId: new Types.ObjectId(payload.senderId),
                 type: payload.type,
                 targetId: new Types.ObjectId(payload.targetId),
+                ...(payload.postId ? {postId: new Types.ObjectId(payload.postId)} : {}),
             });
             await this.push(payload);
         } catch (error) {
@@ -62,31 +64,31 @@ export class NotificationService {
         }
     }
 
-    getNotifications = async (userId: string, {page, limit, unread}: { page: number; limit: number; unread?: boolean }) => {
+    getNotifications = async (userId: string, {page, limit, unseen}: { page: number; limit: number; unseen?: boolean }) => {
         const filter: Record<string, unknown> = {recipientId: new Types.ObjectId(userId)};
-        if (unread) filter.isRead = false;
+        if (unseen) filter.isSeen = false;
         const {items, total} = await this.notificationRepository.findPaginated(filter, page, limit);
         return {notifications: items, page, limit, total, totalPages: Math.ceil(total / limit)};
     }
 
-    getUnreadCount = async (userId: string): Promise<{ count: number }> => {
-        const count = await this.notificationRepository.count({recipientId: new Types.ObjectId(userId), isRead: false});
+    getUnseenCount = async (userId: string): Promise<{ count: number }> => {
+        const count = await this.notificationRepository.count({recipientId: new Types.ObjectId(userId), isSeen: false});
         return {count};
     }
 
-    markAsRead = async (userId: string, notificationId: string) => {
+    markAsSeen = async (userId: string, notificationId: string) => {
         const notification = await this.notificationRepository.update(
             {_id: notificationId, recipientId: userId} as any,
-            {$set: {isRead: true}}
+            {$set: {isSeen: true}}
         );
         if (!notification) throw notificationNotFound;
         return notification;
     }
 
-    markAllAsRead = async (userId: string): Promise<{ updated: number }> => {
+    markAllAsSeen = async (userId: string): Promise<{ updated: number }> => {
         const updated = await this.notificationRepository.updateMany(
-            {recipientId: new Types.ObjectId(userId), isRead: false},
-            {$set: {isRead: true}}
+            {recipientId: new Types.ObjectId(userId), isSeen: false},
+            {$set: {isSeen: true}}
         );
         return {updated};
     }
@@ -94,5 +96,10 @@ export class NotificationService {
     deleteNotification = async (userId: string, notificationId: string): Promise<void> => {
         const result = await this.notificationRepository.delete({_id: notificationId, recipientId: userId} as any);
         if (result.deletedCount === 0) throw notificationNotFound;
+    }
+
+    deleteByTargets = async (targetIds: string[], types: NotificationType[]): Promise<void> => {
+        if (targetIds.length === 0) return;
+        await this.notificationRepository.deleteMany({targetId: {$in: targetIds.map(id => new Types.ObjectId(id))}, type: {$in: types}});
     }
 }

@@ -1,12 +1,12 @@
 import {NextFunction, Request, Response} from "express";
 import {AppError} from "./error";
 
-interface HandledError {
+export interface HandledError {
     statusCode: number;
     message: string;
 }
 
-function mapKnownError(err: any): HandledError | null {
+export function mapKnownError(err: any): HandledError | null {
     if (err instanceof AppError && err.isOperational) {
         return {statusCode: err.statusCode, message: err.message};
     }

@@ -67,8 +67,20 @@
 - recipientId [ userId, the user who receives the alert ]
 - senderId [ userId, the user who caused it ]
 - type ENUM('follow','follow_request','follow_accepted','comment','reply')
-- targetId [ the related entity: the sender for follow types, the post for comment and reply ]
-- isRead BOOLEAN [ default false ]
+- targetId [ the related entity: the sender for follow types, the comment for comment and reply ]
+- postId [ the post of the comment, optional ]
+- isSeen BOOLEAN [ default false ]
 - createdAt
 - index [ recipientId, createdAt ]
-- index [ recipientId, isRead ]
+- index [ recipientId, isSeen ]
+
+## Message
+
+- id
+- senderId [ userId ]
+- receiverId [ userId ]
+- content
+- createdAt
+- updatedAt
+- index [ senderId, receiverId, createdAt ]
+- index [ receiverId, senderId, createdAt ]

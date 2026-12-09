@@ -54,6 +54,11 @@ export class FollowRepository extends AbstractRepository<IFollow> {
         return follows.map(f => f.followingId.toString());
     }
 
+    async getFollowerIds(userId: string): Promise<string[]> {
+        const follows = await Follow.find({followingId: userId, status: FollowStatus.ACCEPTED}).select('followerId').lean();
+        return follows.map(f => f.followerId.toString());
+    }
+
     async getRequestedIds(userId: string): Promise<string[]> {
         const follows = await Follow.find({followerId: userId, status: FollowStatus.PENDING}).select('followingId').lean();
         return follows.map(f => f.followingId.toString());

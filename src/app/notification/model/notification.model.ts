@@ -23,7 +23,11 @@ const schema = new Schema<INotification>({
         type: Schema.Types.ObjectId,
         required: true
     },
-    isRead: {
+    postId: {
+        type: Schema.Types.ObjectId,
+        ref: 'Post'
+    },
+    isSeen: {
         type: Boolean,
         default: false
     }
@@ -38,6 +42,6 @@ const schema = new Schema<INotification>({
 });
 
 schema.index({recipientId: 1, createdAt: -1});
-schema.index({recipientId: 1, isRead: 1});
+schema.index({recipientId: 1, isSeen: 1});
 
 export const Notification = model<INotification>('Notification', schema);

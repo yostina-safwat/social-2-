@@ -14,7 +14,8 @@ export interface INotification {
     senderId: Types.ObjectId;
     type: NotificationType;
     targetId: Types.ObjectId;
-    isRead: boolean;
+    isSeen: boolean;
+    postId?: Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
 }
